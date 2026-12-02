@@ -1,0 +1,13 @@
+def calculate(a, b, operation):
+    if operation == "+":
+        return a + b  # Ошибка для первого запуска
+    elif operation == "-":
+        return a - b
+    elif operation == "*":
+        return a * b
+    elif operation == "/":
+        if b == 0:
+            raise ZeroDivisionError("Деление на ноль запрещено")
+        return a / b
+    else:
+        raise ValueError("Неизвестная операция")
