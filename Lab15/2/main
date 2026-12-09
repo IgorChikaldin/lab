@@ -1,0 +1,173 @@
+"""Анализ результатов тестирования (лабораторная работа № 15, вариант 2).
+
+Консольное приложение: хранит список оценок 0-100 в JSON-файле и считает
+среднее, минимум, максимум, число успешных (>= 50) и категории оценок.
+"""
+
+import json
+import os
+
+DATA_FILE = "sample_data.json"
+MIN_SCORE = 0
+MAX_SCORE = 100
+PASS_SCORE = 50
+
+
+# ---------- Ввод / загрузка ----------
+
+def validate_score(value):
+    """Проверяет оценку и возвращает число. Иначе ValueError."""
+    if isinstance(value, bool):
+        raise ValueError("Оценка должна быть числом")
+    if isinstance(value, str):
+        text = value.strip().replace(",", ".")
+        try:
+            value = float(text)
+        except ValueError:
+            raise ValueError(f"'{value}' не является числом")
+    if not isinstance(value, (int, float)):
+        raise ValueError("Оценка должна быть числом")
+    if not MIN_SCORE <= value <= MAX_SCORE:
+        raise ValueError(
+            f"Оценка {value:g} вне диапазона {MIN_SCORE}-{MAX_SCORE}")
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def validate_scores(values):
+    """Проверяет весь список оценок и возвращает новый список."""
+    return [validate_score(value) for value in values]
+
+
+def load_scores(path=DATA_FILE):
+    """Загружает оценки из JSON. Если файла нет - пустой список."""
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            data = json.load(file)
+    except json.JSONDecodeError:
+        raise ValueError("Файл данных повреждён (неверный JSON)")
+    if not isinstance(data, list):
+        raise ValueError("В файле должен быть список оценок")
+    return validate_scores(data)
+
+
+def save_scores(scores, path=DATA_FILE):
+    """Сохраняет оценки в JSON."""
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(scores, file, ensure_ascii=False, indent=2)
+
+
+# ---------- Обработка ----------
+
+def get_category(score):
+    """Возвращает категорию оценки."""
+    if score >= 90:
+        return "Отлично"
+    if score >= 70:
+        return "Хорошо"
+    if score >= PASS_SCORE:
+        return "Удовлетворительно"
+    return "Неудовлетворительно"
+
+
+def analyze_scores(scores):
+    """Считает статистику. Для пустого списка average/min/max = None."""
+    validate_scores(scores)
+    result = {
+        "count": len(scores),
+        "average": None,
+        "min": None,
+        "max": None,
+        "passed": 0,
+        "categories": {
+            "Отлично": 0,
+            "Хорошо": 0,
+            "Удовлетворительно": 0,
+            "Неудовлетворительно": 0,
+        },
+    }
+    if not scores:
+        return result
+
+    total = 0
+    lowest = scores[0]
+    highest = scores[0]
+    for score in scores:
+        total += score
+        if score < lowest:
+            lowest = score
+        if score > highest:
+            highest = score
+        if score >= PASS_SCORE:
+            result["passed"] += 1
+        result["categories"][get_category(score)] += 1
+
+    result["average"] = round(total / len(scores), 2)
+    result["min"] = lowest
+    result["max"] = highest
+    return result
+
+
+# ---------- Вывод ----------
+
+def print_report(result):
+    """Печатает результаты анализа."""
+    if result["count"] == 0:
+        print("Данных нет: добавьте оценки.")
+        return
+    print(f"Количество оценок: {result['count']}")
+    print(f"Среднее: {result['average']}")
+    print(f"Минимум: {result['min']}")
+    print(f"Максимум: {result['max']}")
+    print(f"Успешных (>= {PASS_SCORE}): {result['passed']}")
+    print("Категории:")
+    for name, count in result["categories"].items():
+        print(f"  {name}: {count}")
+
+
+def print_menu():
+    print("\n=== Анализ результатов тестирования ===")
+    print("1. Показать оценки")
+    print("2. Добавить оценку")
+    print("3. Показать статистику")
+    print("4. Очистить список")
+    print("0. Выход (с сохранением)")
+
+
+def main():
+    try:
+        scores = load_scores()
+    except ValueError as error:
+        print("Ошибка загрузки:", error)
+        scores = []
+
+    while True:
+        print_menu()
+        choice = input("Выберите пункт: ").strip()
+        if choice == "1":
+            print("Оценки:", scores if scores else "список пуст")
+        elif choice == "2":
+            raw = input("Введите оценку (0-100): ")
+            try:
+                scores.append(validate_score(raw))
+                save_scores(scores)
+                print("Оценка добавлена.")
+            except ValueError as error:
+                print("Ошибка:", error)
+        elif choice == "3":
+            print_report(analyze_scores(scores))
+        elif choice == "4":
+            scores = []
+            save_scores(scores)
+            print("Список очищен.")
+        elif choice == "0":
+            save_scores(scores)
+            print("Данные сохранены. До свидания!")
+            break
+        else:
+            print("Неизвестный пункт меню, введите число от 0 до 4.")
+
+
+if __name__ == "__main__":
+    main()
